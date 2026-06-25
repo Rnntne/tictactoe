@@ -1,0 +1,227 @@
+:root {
+  /* Эти переменные Telegram подставит из темы пользователя.
+     Справа — запасные значения, если игра открыта не в Telegram. */
+  --bg: var(--tg-theme-bg-color, #0f1620);
+  --secondary-bg: var(--tg-theme-secondary-bg-color, #18222f);
+  --text: var(--tg-theme-text-color, #ffffff);
+  --hint: var(--tg-theme-hint-color, #8a98a8);
+  --accent: var(--tg-theme-button-color, #3aa0ff);
+  --accent-text: var(--tg-theme-button-text-color, #ffffff);
+
+  --x-color: #ff5a7a;   /* крестики игрока */
+  --o-color: #38d6c4;   /* нолики ИИ */
+  --win-glow: #ffd84d;  /* подсветка победной линии */
+  --lose-glow: #ff5a7a;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif;
+  overscroll-behavior: none;
+}
+
+#fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.app {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top)) 20px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  min-height: 100%;
+}
+
+/* ---------- Заголовок ---------- */
+.topbar { text-align: center; margin-top: 6px; }
+.title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  /* Запасной цвет на случай, если градиент-по-тексту не поддержан.
+     Розовый — НЕ чёрный, поэтому заголовок виден всегда. */
+  color: #ff5a7a;
+  background: linear-gradient(120deg, #ff5a7a 0%, #b06bff 50%, #38d6c4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.subtitle { margin: 4px 0 0; color: var(--hint); font-size: 14px; }
+
+/* ---------- Счёт ---------- */
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+.score {
+  background: var(--secondary-bg);
+  border-radius: 16px;
+  padding: 12px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid rgba(255,255,255,0.05);
+}
+.score__label { font-size: 12px; color: var(--hint); }
+.score__value { font-size: 24px; font-weight: 800; transition: transform .25s; }
+.score--you .score__value { color: var(--x-color); }
+.score--ai .score__value { color: var(--o-color); }
+.score__value.bump { transform: scale(1.5); }
+
+/* ---------- Сложность ---------- */
+.difficulty {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  width: 100%;
+  background: var(--secondary-bg);
+  padding: 6px;
+  border-radius: 16px;
+}
+.diff-btn {
+  border: none;
+  background: transparent;
+  color: var(--hint);
+  padding: 10px 6px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .2s, color .2s, transform .1s;
+}
+.diff-btn:active { transform: scale(0.95); }
+.diff-btn.is-active {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 4px 14px rgba(58,160,255,0.35);
+}
+
+/* ---------- Поле ---------- */
+.board-wrap { width: 100%; display: flex; justify-content: center; }
+.board {
+  --gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: var(--gap);
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 380px;
+  padding: var(--gap);
+  background: var(--secondary-bg);
+  border-radius: 24px;
+  border: 1px solid rgba(255,255,255,0.05);
+}
+.board.shake { animation: shake .5s; }
+
+.cell {
+  background: var(--bg);
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  border: 1px solid rgba(255,255,255,0.04);
+  transition: transform .12s, background .2s;
+}
+.cell:active { transform: scale(0.97); }
+.cell.filled { cursor: default; }
+.cell.win { background: rgba(255,216,77,0.14); box-shadow: 0 0 0 2px var(--win-glow) inset, 0 0 22px rgba(255,216,77,0.4); animation: pulseWin 1s ease-in-out infinite; }
+.cell.lose { box-shadow: 0 0 0 2px var(--lose-glow) inset; }
+
+.cell svg { width: 56%; height: 56%; overflow: visible; }
+.cell .stroke {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: var(--len);
+  stroke-dashoffset: var(--len);
+  animation: draw .32s ease forwards;
+}
+.cell.mark-x .stroke { stroke: var(--x-color); }
+.cell.mark-o .stroke { stroke: var(--o-color); }
+.cell.mark-x .stroke:nth-child(2) { animation-delay: .14s; }
+
+/* ---------- Статус / кнопки ---------- */
+.status {
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 22px;
+  color: var(--text);
+}
+.btn-restart {
+  width: 100%;
+  max-width: 380px;
+  border: none;
+  background: var(--accent);
+  color: var(--accent-text);
+  padding: 15px;
+  border-radius: 16px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .1s, opacity .2s;
+  box-shadow: 0 6px 20px rgba(58,160,255,0.35);
+}
+.btn-restart:active { transform: scale(0.97); }
+
+/* ---------- Оверлей результата ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s;
+}
+.overlay.show { opacity: 1; pointer-events: auto; }
+.overlay__card {
+  background: var(--secondary-bg);
+  border-radius: 26px;
+  padding: 32px 28px;
+  text-align: center;
+  width: min(86%, 340px);
+  transform: scale(0.8) translateY(20px);
+  transition: transform .35s cubic-bezier(.18,.89,.32,1.28);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.overlay.show .overlay__card { transform: scale(1) translateY(0); }
+.overlay__emoji { font-size: 64px; line-height: 1; animation: pop .5s ease; }
+.overlay__text { font-size: 26px; font-weight: 800; margin: 14px 0 22px; }
+.overlay__btn { box-shadow: none; }
+
+/* ---------- Анимации ---------- */
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes pulseWin { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-8px); }
+  40%, 60% { transform: translateX(8px); }
+}
+.cell-appear { animation: pop .25s ease; }
